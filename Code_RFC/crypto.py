@@ -1,33 +1,85 @@
 import hashlib
 import secrets
+from nacl import bindings
+
+HASH = hashlib.sha512
+SUITE = b"OPRFV1-edwards25519-SHA512-adaptado"
 
 
-p = int("""
-FFFFFFFF FFFFFFFF C90FDAA2 2168C234 C4C6628B 80DC1CD1
-29024E08 8A67CC74 020BBEA6 3B139B22 514A0879 8E3404DD
-EF9519B3 CD3A431B 302B0A6D F25F1437 4FE1356D 6D51C245
-E485B576 625E7EC6 F44C42E9 A637ED6B 0BFF5CB6 F406B7ED
-EE386BFB 5A899FA5 AE9F2411 7C4B1FE6 49286651 ECE45B3D
-C2007CB8 A163BF05 98DA4836 1C55D39A 69163FA8 FD24CF5F
-83655D23 DCA3AD96 1C62F356 208552BB 9ED52907 7096966D
-670C354E 4ABC9804 F1746C08 CA18217C 32905E46 2E36CE3B
-E39E772C 180E8603 9B2783A2 EC07A28F B5C55DF0 6F4C52C9
-DE2BCBF6 95581718 3995497C EA956AE5 15D22618 98FA0510
-15728E5A 8AACAA68 FFFFFFFF FFFFFFFF
-""".replace(" ", "").replace("\n", ""), 16)
+def _i2osp(n, length):
+    return n.to_bytes(length, "big")
 
-q = (p - 1) // 2
+
+def _expand_message_xmd(mensaje, dst, length):
+    b_in_bytes = HASH().digest_size
+    r_in_bytes = HASH().block_size
+    ell = -(-length // b_in_bytes)
+    if ell > 255:
+        raise ValueError("longitud invalida para expand_message_xmd")
+    dst_prime = dst + _i2osp(len(dst), 1)
+    z_pad = b"\x00" * r_in_bytes
+    l_i_b_str = _i2osp(length, 2)
+    msg_prime = z_pad + mensaje + l_i_b_str + _i2osp(0, 1) + dst_prime
+    b0 = HASH(msg_prime).digest()
+    b1 = HASH(b0 + _i2osp(1, 1) + dst_prime).digest()
+    uniform_bytes = b1
+    bi = b1
+    for i in range(2, ell + 1):
+        bi = HASH(bytes(x ^ y for x, y in zip(b0, bi)) + _i2osp(i, 1) + dst_prime).digest()
+        uniform_bytes += bi
+    return uniform_bytes[:length]
+
+
+def hash_to_group(mensaje):
+    dst = b"HashToGroup-" + SUITE
+    uniform_bytes = _expand_message_xmd(mensaje, dst, 64)
+    u0, u1 = uniform_bytes[:32], uniform_bytes[32:]
+    Q0 = bindings.crypto_core_ed25519_from_uniform(u0)
+    Q1 = bindings.crypto_core_ed25519_from_uniform(u1)
+    return bindings.crypto_core_ed25519_add(Q0, Q1)
 
 
 def generate_secret():
-    return secrets.randbelow(q - 1) + 1
+    aleatorio = secrets.token_bytes(64)
+    return bindings.crypto_core_ed25519_scalar_reduce(aleatorio)
 
-def hash_password( password ):
 
-    h = hashlib.sha256(password.encode()).hexdigest()
+def es_punto_valido(elemento):
+    try:
+        return bool(bindings.crypto_core_ed25519_is_valid_point(elemento))
+    except Exception:
+        return False
 
-    return pow(int(h, 16), 2, p)
 
-def apply_secret(value, secret):
+def blind(mensaje):
+    r = generate_secret()
+    P = hash_to_group(mensaje)
+    blinded = bindings.crypto_scalarmult_ed25519_noclamp(r, P)
+    return r, blinded
 
-    return pow(value, secret, p)
+
+def evaluate(secreto_servidor, blinded_element):
+    if not es_punto_valido(blinded_element):
+        raise ValueError("punto invalido")
+    return bindings.crypto_scalarmult_ed25519_noclamp(secreto_servidor, blinded_element)
+
+
+def _finalize_hash(mensaje, elemento_sin_ciego):
+    hash_input = (
+        _i2osp(len(mensaje), 2) + mensaje +
+        _i2osp(len(elemento_sin_ciego), 2) + elemento_sin_ciego +
+        b"Finalize"
+    )
+    return HASH(hash_input).digest()
+
+
+def finalize(mensaje, r, evaluated_element):
+    r_inv = bindings.crypto_core_ed25519_scalar_invert(r)
+    unblinded = bindings.crypto_scalarmult_ed25519_noclamp(r_inv, evaluated_element)
+    return _finalize_hash(mensaje, unblinded)
+
+
+def salida_directa(mensaje, secreto_servidor):
+    P = hash_to_group(mensaje)
+    N = bindings.crypto_scalarmult_ed25519_noclamp(secreto_servidor, P)
+    return _finalize_hash(mensaje, N)
