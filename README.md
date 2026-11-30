@@ -40,8 +40,7 @@ python -m pip install rbcl==1.1.2 flask requests
 ```
 
 ### Ejecución
-
-Iniciar el servidor:
+Dentro de la carpeta **code** ejecutar lo siguiente para ***iniciar el servidor:***
 
 ```bash
 python server.py
