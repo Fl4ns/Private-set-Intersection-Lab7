@@ -38,8 +38,7 @@ def limite_excedido(ip):
 
 @app.route("/")
 def inicio():
-    return "¡Servidor Flask funcionando! (VOPRF, RFC 9497 / RFC 9380)"
-
+    return "¡Servidor Flask funcionando! (OPRF)!"
 
 @app.route("/check", methods=["POST"])
 def check():

@@ -23,5 +23,53 @@ Cada año se filtran miles de millones de contraseñas, y tu navegador puede avi
 https://openmined.org/blog/private-set-intersection-with-diffie-hellman/  
 https://crypto.stackexchange.com/questions/95291/the-diffie-hellman-based-private-set-intersection-protocol-cannot-pass-simulatio
 
-#PRESENTACION
+# PRESENTACION
 https://canva.link/ct827zz4jae9cl0
+
+
+### Implementación mejorada (Code_RFC)
+
+Se implementó OPRF utilizando Ristretto255-SHA512, según el RFC 9497, mediante la biblioteca `rbcl` basada en libsodium.
+
+### Instalación
+
+```bash
+python -m pip install rbcl==1.1.2 flask requests
+```
+
+### Ejecución
+
+Iniciar el servidor:
+
+```bash
+python server.py
+```
+
+Consultar una contraseña de forma privada mediante `getpass()`:
+
+```bash
+python client.py
+```
+
+Ejecutar el modo demostración con cuatro contraseñas ficticias:
+
+```bash
+python client.py 5000 --demo
+```
+
+### Medidas de seguridad
+
+- Validación de elementos criptográficos recibidos.
+- Rechazo de entradas inválidas mediante HTTP 400.
+- Límite de 10 consultas por minuto por IP para mitigar ataques de diccionario online.
+- Las contraseñas consultadas no se muestran en pantalla.
+
+### Pruebas
+
+Con el servidor activo, ejecutar:
+
+```bash
+python test.py
+```
+
+Se comprueba la consistencia del protocolo, la diferenciación de salidas, el rechazo de elementos inválidos y la coincidencia con un vector oficial del RFC 9497.

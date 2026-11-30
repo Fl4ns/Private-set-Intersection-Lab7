@@ -1,9 +1,9 @@
 import hashlib
 import secrets
-from nacl import bindings
+import rbcl as bindings
 
 HASH = hashlib.sha512
-SUITE = b"OPRFV1-edwards25519-SHA512-adaptado"
+SUITE = b"OPRFV1-\x00-ristretto255-SHA512"
 
 
 def _i2osp(n, length):
@@ -33,36 +33,40 @@ def _expand_message_xmd(mensaje, dst, length):
 def hash_to_group(mensaje):
     dst = b"HashToGroup-" + SUITE
     uniform_bytes = _expand_message_xmd(mensaje, dst, 64)
-    u0, u1 = uniform_bytes[:32], uniform_bytes[32:]
-    Q0 = bindings.crypto_core_ed25519_from_uniform(u0)
-    Q1 = bindings.crypto_core_ed25519_from_uniform(u1)
-    return bindings.crypto_core_ed25519_add(Q0, Q1)
+    return bindings.crypto_core_ristretto255_from_hash(uniform_bytes)
 
 
 def generate_secret():
-    aleatorio = secrets.token_bytes(64)
-    return bindings.crypto_core_ed25519_scalar_reduce(aleatorio)
+    while True:
+        secreto = bindings.crypto_core_ristretto255_scalar_random()
+        if secreto != bytes(32):
+            return secreto
 
+    
 
 def es_punto_valido(elemento):
-    try:
-        return bool(bindings.crypto_core_ed25519_is_valid_point(elemento))
-    except Exception:
-        return False
+     return (
+        len(elemento) == 32
+        and elemento != bytes(32)
+        and bindings.crypto_core_ristretto255_is_valid_point(elemento)
+    )
+
 
 
 def blind(mensaje):
     r = generate_secret()
     P = hash_to_group(mensaje)
-    blinded = bindings.crypto_scalarmult_ed25519_noclamp(r, P)
+    blinded = bindings.crypto_scalarmult_ristretto255(r, P)
     return r, blinded
 
 
 def evaluate(secreto_servidor, blinded_element):
     if not es_punto_valido(blinded_element):
         raise ValueError("punto invalido")
-    return bindings.crypto_scalarmult_ed25519_noclamp(secreto_servidor, blinded_element)
-
+    
+    return bindings.crypto_scalarmult_ristretto255(
+            secreto_servidor, blinded_element
+        )
 
 def _finalize_hash(mensaje, elemento_sin_ciego):
     hash_input = (
@@ -74,12 +78,15 @@ def _finalize_hash(mensaje, elemento_sin_ciego):
 
 
 def finalize(mensaje, r, evaluated_element):
-    r_inv = bindings.crypto_core_ed25519_scalar_invert(r)
-    unblinded = bindings.crypto_scalarmult_ed25519_noclamp(r_inv, evaluated_element)
+    if not es_punto_valido(evaluated_element):
+        raise ValueError("Punto invalido")
+    
+    r_inv = bindings.crypto_core_ristretto255_scalar_invert(r)
+    unblinded = bindings.crypto_scalarmult_ristretto255(r_inv, evaluated_element)
     return _finalize_hash(mensaje, unblinded)
 
 
 def salida_directa(mensaje, secreto_servidor):
     P = hash_to_group(mensaje)
-    N = bindings.crypto_scalarmult_ed25519_noclamp(secreto_servidor, P)
+    N = bindings.crypto_scalarmult_ristretto255(secreto_servidor, P)
     return _finalize_hash(mensaje, N)
