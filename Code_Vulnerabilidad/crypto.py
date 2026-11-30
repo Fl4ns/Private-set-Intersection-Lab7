@@ -18,7 +18,6 @@ DE2BCBF6 95581718 3995497C EA956AE5 15D22618 98FA0510
 
 q = (p - 1) // 2
 
-G = 4 
 
 def generate_secret():
     return secrets.randbelow(q - 1) + 1 ## esto por que 
@@ -27,7 +26,7 @@ def hash_password( password ):
 
     h = hashlib.sha256(password.encode()).hexdigest()
 
-    return pow(G, int(h, 16), p)
+    return pow(int(h, 16), 2, p)
 
 def apply_secret(value, secret):
 
