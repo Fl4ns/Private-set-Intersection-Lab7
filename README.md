@@ -23,7 +23,7 @@ Cada año se filtran miles de millones de contraseñas, y tu navegador puede avi
 https://openmined.org/blog/private-set-intersection-with-diffie-hellman/  
 https://crypto.stackexchange.com/questions/95291/the-diffie-hellman-based-private-set-intersection-protocol-cannot-pass-simulatio
 
-# PRESENTACION
+# PRESENTACIÓN
 https://canva.link/ct827zz4jae9cl0
 
 
