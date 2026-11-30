@@ -32,6 +32,8 @@ https://canva.link/ct827zz4jae9cl0
 Se implementó OPRF utilizando Ristretto255-SHA512, según el RFC 9497, mediante la biblioteca `rbcl` basada en libsodium.
 
 ### Instalación
+Para utilizar el código presentado se necesita instalar las librerías correspondientes a operaciones criptográficas sobre el grupo de `rbcl`, el desarrollo de la API web (`flask`) y el envío de peticiones HTTP (`requests`), para luego poder iniciar el servidor y poder manipularlo para su estudio correspondiente: 
+
 
 ```bash
 python -m pip install rbcl==1.1.2 flask requests
@@ -57,14 +59,14 @@ Ejecutar el modo demostración con cuatro contraseñas ficticias:
 python client.py 5000 --demo
 ```
 
-### Medidas de seguridad
+### Medidas de seguridad del sistema
 
 - Validación de elementos criptográficos recibidos.
 - Rechazo de entradas inválidas mediante HTTP 400.
 - Límite de 10 consultas por minuto por IP para mitigar ataques de diccionario online.
 - Las contraseñas consultadas no se muestran en pantalla.
 
-### Pruebas
+### Pruebas realizadas
 
 Con el servidor activo, ejecutar:
 
